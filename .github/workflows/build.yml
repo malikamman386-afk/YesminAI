@@ -1,4 +1,6 @@
 cd ~/YesminAI
+rm -f local.properties
+git rm --cached local.properties 2>/dev/null
 cat > .github/workflows/build.yml << 'EOF'
 name: Build APK
 
@@ -17,30 +19,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK
+      - name: Install SDK packages
         run: |
-          mkdir -p $HOME/android-sdk/cmdline-tools
-          cd $HOME/android-sdk/cmdline-tools
-          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O tools.zip
-          unzip -q tools.zip -d tmp
-          mv tmp/cmdline-tools latest
-          export ANDROID_HOME=$HOME/android-sdk
-          export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin
-          yes | sdkmanager --licenses > /dev/null
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Build debug APK
-        env:
-          ANDROID_HOME: /home/runner/android-sdk
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: YesminAI-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 EOF
-git add .github/workflows/build.yml
-git commit -m "fix: direct android sdk setup"
+git add -A
+git commit -m "fix: ci build config"
 git push origin main
