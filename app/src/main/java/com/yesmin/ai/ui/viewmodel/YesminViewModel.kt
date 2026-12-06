@@ -40,7 +40,6 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
     val testResult = MutableStateFlow<String?>(null)
 
     val apiKey = MutableStateFlow(store.apiKey)
-    val geminiModel = MutableStateFlow(store.model)
     val memoryEnabled = MutableStateFlow(store.memory)
     val voiceReplies = MutableStateFlow(store.voiceReplies)
     val speechSpeed = MutableStateFlow(store.speed)
@@ -53,7 +52,6 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         viewModelScope.launch { apiKey.collect { store.apiKey = it } }
-        viewModelScope.launch { geminiModel.collect { store.model = it } }
         viewModelScope.launch { memoryEnabled.collect { store.memory = it } }
         viewModelScope.launch { voiceReplies.collect { store.voiceReplies = it } }
         viewModelScope.launch { speechSpeed.collect { store.speed = it } }
@@ -78,8 +76,6 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val history = if (memoryEnabled.value) recentHistory() else emptyList()
-        val model = geminiModel.value.trim().ifEmpty { "gemini-flash-latest" }
-
         val replyId = nextId++
         _messages.update { it + ChatMessage(replyId, "", false) }
         _busy.value = true
@@ -87,7 +83,7 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val result = gemini.stream(
                 apiKey = key,
-                model = model,
+                model = MODEL,
                 history = history,
                 userText = clean,
                 systemPrompt = GeminiClient.PERSONA,
@@ -96,7 +92,7 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
             _busy.value = false
             result.fold(
                 onSuccess = { full ->
-                    if (fromVoice && voiceReplies.value) {
+                    if (voiceReplies.value) {
                         speaker.setRate(speechSpeed.value)
                         speaker.speak(full)
                     }
@@ -146,11 +142,10 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         testResult.value = "Test ho raha hai…"
-        val model = geminiModel.value.trim().ifEmpty { "gemini-flash-latest" }
         viewModelScope.launch {
             gemini.generate(
                 apiKey = key,
-                model = model,
+                model = MODEL,
                 history = emptyList(),
                 userText = "Sirf itna likho: theek hai",
                 systemPrompt = "Very short answer.",
@@ -187,6 +182,7 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     companion object {
+        const val MODEL = "gemini-flash-latest"
         const val WELCOME = "Assalam o Alaikum! Main Yesmin hoon ❤️ Batao, kya help chahiye?"
     }
 }

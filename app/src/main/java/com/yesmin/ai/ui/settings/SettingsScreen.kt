@@ -35,7 +35,6 @@ private val languageOptions = listOf("Roman Urdu", "Urdu", "Hindi", "English")
 @Composable
 fun SettingsScreen(vm: YesminViewModel) {
     val apiKey by vm.apiKey.collectAsState()
-    val model by vm.geminiModel.collectAsState()
     val dark by vm.darkTheme.collectAsState()
     val memory by vm.memoryEnabled.collectAsState()
     val voiceReplies by vm.voiceReplies.collectAsState()
@@ -60,17 +59,10 @@ fun SettingsScreen(vm: YesminViewModel) {
                 label = { Text("Gemini API Key") },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
-                supportingText = { Text("Phone mein encrypted save hoti hai, auto-save") }
+                supportingText = { Text("Phone mein save hogi, GitHub par nahi jayegi") }
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = model,
-                onValueChange = { vm.geminiModel.value = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Model ka naam") },
-                singleLine = true,
-                supportingText = { Text("AI Studio mein jo exact model ID hai wahi likhein") }
-            )
+            Text("Model: ${YesminViewModel.MODEL}", style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             Button(onClick = { vm.testConnection() }) { Text("Test Connection") }
             testResult?.let {
@@ -110,7 +102,7 @@ fun SettingsScreen(vm: YesminViewModel) {
         }
 
         Section("Permissions") {
-            Text("Microphone: pehli baar mic button dabane par maangi jayegi", style = MaterialTheme.typography.bodyMedium)
+            Text("Microphone, Notification aur Camera ki ijazat app khulte hi maangi jati hai", style = MaterialTheme.typography.bodyMedium)
             Text("Accessibility Service: Phase 4 mein", style = MaterialTheme.typography.bodyMedium)
         }
 
