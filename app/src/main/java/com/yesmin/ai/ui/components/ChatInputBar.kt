@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,14 +24,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun ChatInputBar(onSend: (String) -> Unit, modifier: Modifier = Modifier) {
+fun ChatInputBar(
+    onSend: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    onMic: (() -> Unit)? = null
+) {
     var text by remember { mutableStateOf("") }
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(8.dp),
+        modifier = modifier.fillMaxWidth().padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (onMic != null) {
+            IconButton(onClick = onMic) {
+                Icon(Icons.Filled.Mic, contentDescription = "Voice")
+            }
+        }
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
