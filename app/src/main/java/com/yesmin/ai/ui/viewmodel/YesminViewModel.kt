@@ -52,7 +52,6 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
         .stateIn(viewModelScope, SharingStarted.Eagerly, apiKey.value.isNotBlank())
 
     init {
-        // Settings ko turant save karta hai, har badlaav par
         viewModelScope.launch { apiKey.collect { store.apiKey = it } }
         viewModelScope.launch { geminiModel.collect { store.model = it } }
         viewModelScope.launch { memoryEnabled.collect { store.memory = it } }
@@ -74,14 +73,13 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
 
         val key = apiKey.value.trim()
         if (key.isEmpty()) {
-            addReply("Pehle Settings mein Gemini API key daalein, phir main jawab de paungi 🌸", fromVoice)
+            appendNewReply("Pehle Settings mein Gemini API key daalein, phir main jawab de paungi 🌸")
             return
         }
 
         val history = if (memoryEnabled.value) recentHistory() else emptyList()
         val model = geminiModel.value.trim().ifEmpty { "gemini-flash-latest" }
 
-        // Khaali jawab ka slot pehle bana do, stream hote hi isi mein text bharega
         val replyId = nextId++
         _messages.update { it + ChatMessage(replyId, "", false) }
         _busy.value = true
@@ -98,7 +96,7 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
             _busy.value = false
             result.fold(
                 onSuccess = { full ->
-                    if (voiceReplies.value) {
+                    if (fromVoice && voiceReplies.value) {
                         speaker.setRate(speechSpeed.value)
                         speaker.speak(full)
                     }
@@ -108,6 +106,10 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
                 }
             )
         }
+    }
+
+    private fun appendNewReply(text: String) {
+        _messages.update { it + ChatMessage(nextId++, text, false) }
     }
 
     private fun appendToMessage(id: Long, piece: String) {
