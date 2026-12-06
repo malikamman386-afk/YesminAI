@@ -15,9 +15,6 @@ class GeminiClient {
 
     private val fallbackModels = listOf("gemini-flash-latest", "gemini-2.5-flash")
 
-    /**
-     * Jawab stream karta hai. Agar server 503 (busy) de, to khud dobara koshish karta hai.
-     */
     suspend fun stream(
         apiKey: String,
         model: String,
@@ -37,8 +34,6 @@ class GeminiClient {
                     } catch (e: BusyException) {
                         lastError = e
                         delay(1500L * attempt)
-                    } catch (e: Exception) {
-                        throw e
                     }
                 }
             }
@@ -46,7 +41,6 @@ class GeminiClient {
         }
     }
 
-    /** Test Connection ke liye, chhota non-stream jaisa call. */
     suspend fun generate(
         apiKey: String,
         model: String,
