@@ -1,6 +1,7 @@
 package com.yesmin.ai.data.assistant
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -12,9 +13,10 @@ data class Turn(val fromUser: Boolean, val text: String)
 
 class GeminiClient {
 
+    private val fallbackModels = listOf("gemini-flash-latest", "gemini-2.5-flash")
+
     /**
-     * Jawab ko stream karta hai. Har tukda (chunk) onChunk ko milta hai,
-     * aur pura jawab Result mein wapas aata hai.
+     * Jawab stream karta hai. Agar server 503 (busy) de, to khud dobara koshish karta hai.
      */
     suspend fun stream(
         apiKey: String,
@@ -26,44 +28,25 @@ class GeminiClient {
         onChunk: (String) -> Unit
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val url = URL(
-                "https://generativelanguage.googleapis.com/v1beta/models/$model:streamGenerateContent?alt=sse"
-            )
-            val conn = url.openConnection() as HttpURLConnection
-            try {
-                conn.requestMethod = "POST"
-                conn.connectTimeout = 20_000
-                conn.readTimeout = 90_000
-                conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                conn.setRequestProperty("x-goog-api-key", apiKey)
-
-                val body = buildBody(history, userText, systemPrompt, maxTokens).toString()
-                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-
-                val code = conn.responseCode
-                if (code !in 200..299) {
-                    val raw = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-                    throw IllegalStateException(readError(code, raw))
-                }
-
-                val full = StringBuilder()
-                conn.inputStream.bufferedReader().use { reader ->
-                    readSse(reader) { piece ->
-                        full.append(piece)
-                        onChunk(piece)
+            var lastError: Exception? = null
+            val candidates = (listOf(model) + fallbackModels).distinct()
+            for (m in candidates) {
+                for (attempt in 1..3) {
+                    try {
+                        return@runCatching streamOnce(apiKey, m, history, userText, systemPrompt, maxTokens, onChunk)
+                    } catch (e: BusyException) {
+                        lastError = e
+                        delay(1500L * attempt)
+                    } catch (e: Exception) {
+                        throw e
                     }
                 }
-                val text = full.toString().trim()
-                if (text.isEmpty()) throw IllegalStateException("Khali jawab mila, dobara poochhein")
-                text
-            } finally {
-                conn.disconnect()
             }
+            throw lastError ?: IllegalStateException("Model abhi busy hai, thori dair baad koshish karein")
         }
     }
 
-    /** Ek non-stream call, Test Connection ke liye. */
+    /** Test Connection ke liye, chhota non-stream jaisa call. */
     suspend fun generate(
         apiKey: String,
         model: String,
@@ -72,6 +55,56 @@ class GeminiClient {
         systemPrompt: String,
         maxTokens: Int = 200
     ): Result<String> = stream(apiKey, model, history, userText, systemPrompt, maxTokens) { }
+
+    private class BusyException(message: String) : Exception(message)
+
+    private fun streamOnce(
+        apiKey: String,
+        model: String,
+        history: List<Turn>,
+        userText: String,
+        systemPrompt: String,
+        maxTokens: Int,
+        onChunk: (String) -> Unit
+    ): String {
+        val url = URL(
+            "https://generativelanguage.googleapis.com/v1beta/models/$model:streamGenerateContent?alt=sse"
+        )
+        val conn = url.openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 20_000
+            conn.readTimeout = 90_000
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setRequestProperty("x-goog-api-key", apiKey)
+
+            val body = buildBody(history, userText, systemPrompt, maxTokens).toString()
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+
+            val code = conn.responseCode
+            if (code == 503 || code == 429) {
+                throw BusyException("Model abhi busy hai")
+            }
+            if (code !in 200..299) {
+                val raw = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                throw IllegalStateException(readError(code, raw))
+            }
+
+            val full = StringBuilder()
+            conn.inputStream.bufferedReader().use { reader ->
+                readSse(reader) { piece ->
+                    full.append(piece)
+                    onChunk(piece)
+                }
+            }
+            val text = full.toString().trim()
+            if (text.isEmpty()) throw IllegalStateException("Khali jawab mila, dobara poochhein")
+            return text
+        } finally {
+            conn.disconnect()
+        }
+    }
 
     private fun readSse(reader: BufferedReader, onText: (String) -> Unit) {
         while (true) {
