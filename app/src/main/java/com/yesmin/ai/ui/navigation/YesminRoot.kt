@@ -13,16 +13,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.findStartDestination
 import com.yesmin.ai.ui.chat.ChatScreen
 import com.yesmin.ai.ui.coding.CodingScreen
 import com.yesmin.ai.ui.home.HomeScreen
@@ -41,12 +37,12 @@ enum class Dest(val route: String, val label: String, val icon: ImageVector) {
 @Composable
 fun YesminRoot(vm: YesminViewModel) {
     val nav = rememberNavController()
-    val backStack: State<NavBackStackEntry?> = nav.currentBackStackEntryAsState()
-    val currentRoute = backStack.value?.destination?.route
+    val backStackEntry = nav.currentBackStackEntryAsState().value
+    val currentRoute = backStackEntry?.destination?.route
 
     fun go(route: String) {
         nav.navigate(route) {
-            popUpTo(nav.graph.findStartDestination().id) {
+            popUpTo(nav.graph.startDestinationId) {
                 saveState = true
             }
             launchSingleTop = true
