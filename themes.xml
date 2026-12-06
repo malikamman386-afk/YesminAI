@@ -1,7 +1,0 @@
-<resources>
-    <style name="Theme.Yesmin" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#FF0B0612</item>
-        <item name="android:statusBarColor">#00000000</item>
-        <item name="android:navigationBarColor">#FF0B0612</item>
-    </style>
-</resources>
