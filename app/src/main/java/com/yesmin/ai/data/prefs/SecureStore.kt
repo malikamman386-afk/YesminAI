@@ -44,6 +44,6 @@ class SecureStore(context: Context) {
         private const val K_SPEED = "speed"
         private const val K_LANG = "language"
         private const val K_DARK = "dark"
-        const val DEFAULT_MODEL = "gemini-4-carbon"
+        const val DEFAULT_MODEL = "gemini-flash-latest"
     }
 }

@@ -52,6 +52,7 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
         .stateIn(viewModelScope, SharingStarted.Eagerly, apiKey.value.isNotBlank())
 
     init {
+        // Settings ko turant save karta hai, har badlaav par
         viewModelScope.launch { apiKey.collect { store.apiKey = it } }
         viewModelScope.launch { geminiModel.collect { store.model = it } }
         viewModelScope.launch { memoryEnabled.collect { store.memory = it } }
@@ -78,32 +79,54 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val history = if (memoryEnabled.value) recentHistory() else emptyList()
-        val model = geminiModel.value.trim()
+        val model = geminiModel.value.trim().ifEmpty { "gemini-flash-latest" }
+
+        // Khaali jawab ka slot pehle bana do, stream hote hi isi mein text bharega
+        val replyId = nextId++
+        _messages.update { it + ChatMessage(replyId, "", false) }
         _busy.value = true
 
         viewModelScope.launch {
-            val result = gemini.generate(key, model, history, clean, GeminiClient.PERSONA)
+            val result = gemini.stream(
+                apiKey = key,
+                model = model,
+                history = history,
+                userText = clean,
+                systemPrompt = GeminiClient.PERSONA,
+                onChunk = { piece -> appendToMessage(replyId, piece) }
+            )
             _busy.value = false
             result.fold(
-                onSuccess = { addReply(it, fromVoice) },
-                onFailure = { addReply("Oops, kuch masla aaya: ${it.message}", fromVoice) }
+                onSuccess = { full ->
+                    if (voiceReplies.value) {
+                        speaker.setRate(speechSpeed.value)
+                        speaker.speak(full)
+                    }
+                },
+                onFailure = { err ->
+                    setMessageText(replyId, "Oops, kuch masla aaya: ${err.message}")
+                }
             )
+        }
+    }
+
+    private fun appendToMessage(id: Long, piece: String) {
+        _messages.update { list ->
+            list.map { if (it.id == id) it.copy(text = it.text + piece) else it }
+        }
+    }
+
+    private fun setMessageText(id: Long, text: String) {
+        _messages.update { list ->
+            list.map { if (it.id == id) it.copy(text = text) else it }
         }
     }
 
     private fun recentHistory(): List<Turn> =
         _messages.value
-            .dropLast(1)
+            .filter { it.text.isNotBlank() }
             .takeLast(20)
             .map { Turn(it.fromUser, it.text) }
-
-    private fun addReply(text: String, speak: Boolean) {
-        _messages.update { it + ChatMessage(nextId++, text, false) }
-        if (speak && voiceReplies.value) {
-            speaker.setRate(speechSpeed.value)
-            speaker.speak(text)
-        }
-    }
 
     fun startVoice() {
         speaker.stop()
@@ -121,7 +144,7 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         testResult.value = "Test ho raha hai…"
-        val model = geminiModel.value.trim()
+        val model = geminiModel.value.trim().ifEmpty { "gemini-flash-latest" }
         viewModelScope.launch {
             gemini.generate(
                 apiKey = key,
