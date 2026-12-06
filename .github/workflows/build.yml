@@ -1,73 +1,50 @@
-
-name: Build and Publish YesminAI APK
+name: Build APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
-
-concurrency:
-  group: yesminai-release
-  cancel-in-progress: false
+  contents: read
 
 jobs:
   build:
-    name: Build YesminAI APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
 
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v7
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v6
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
+      - name: Remove Termux-only local.properties
+        run: rm -f local.properties
 
-      - name: Install SDK Packages
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install \
-            "platforms;android-34" \
-            "build-tools;34.0.0"
+      - name: Make gradlew executable
+        run: chmod +x gradlew
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace --no-daemon
 
-      - name: Build APK
-        run: |
-          rm -f local.properties
-          chmod +x gradlew
-          ./gradlew clean assembleDebug --no-daemon --stacktrace
-
-      - name: Verify APK
-        run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-
-          if [ ! -f "$APK" ]; then
-            echo "APK NOT FOUND!"
-            exit 1
-          fi
-
-          cp "$APK" YesminAI.apk
-          ls -lh YesminAI.apk
-
-      - name: Publish Direct APK
-        uses: softprops/action-gh-release@v3
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: latest
-          name: YesminAI Latest APK
-          target_commitish: ${{ github.sha }}
-          files: YesminAI.apk
-          fail_on_unmatched_files: true
-          overwrite_files: true
-          make_latest: true
+          name: YesminAI-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload error logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-error-logs
+          path: |
+            **/build/reports/**
+          if-no-files-found: ignore

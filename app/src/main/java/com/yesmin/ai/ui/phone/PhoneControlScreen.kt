@@ -11,11 +11,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
-import androidx.compose.ui.Alignment
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.yesmin.ai.ui.viewmodel.YesminViewModel
@@ -60,13 +60,22 @@ fun PhoneControlScreen(vm: YesminViewModel) {
         Spacer(Modifier.height(12.dp))
 
         features.forEach { f ->
-            Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(18.dp)) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text(f.title, style = MaterialTheme.typography.titleMedium)
                         Text(f.description, style = MaterialTheme.typography.bodySmall)
                     }
-                    AssistChip(onClick = { vm.showNotice("${f.title}: ${f.phase} mein active hoga") }, label = { Text(f.phase) })
+                    AssistChip(
+                        onClick = { vm.showNotice("${f.title}: ${f.phase} mein active hoga") },
+                        label = { Text(f.phase) }
+                    )
                 }
             }
         }
