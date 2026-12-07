@@ -55,6 +55,7 @@ fun HomeScreen(
     val online by vm.online.collectAsState()
     val busy by vm.busy.collectAsState()
     val listening by vm.listening.collectAsState()
+    val speaking by vm.speaking.collectAsState()
     val notice by vm.notice.collectAsState()
     val lastReply = messages.lastOrNull { !it.fromUser }?.text
 
@@ -80,7 +81,7 @@ fun HomeScreen(
         StatusChip(online)
         Spacer(Modifier.height(12.dp))
 
-        YesminAvatar(modifier = Modifier.size(170.dp))
+        YesminAvatar(modifier = Modifier.size(170.dp), speaking = speaking)
 
         Spacer(Modifier.height(8.dp))
         Text(

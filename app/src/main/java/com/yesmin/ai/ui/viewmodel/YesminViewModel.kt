@@ -39,6 +39,8 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
     val notice = MutableStateFlow<String?>(null)
     val testResult = MutableStateFlow<String?>(null)
 
+    val speaking: StateFlow<Boolean> = speaker.speaking
+
     val apiKey = MutableStateFlow(store.apiKey)
     val memoryEnabled = MutableStateFlow(store.memory)
     val voiceReplies = MutableStateFlow(store.voiceReplies)
@@ -79,6 +81,7 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
         val replyId = nextId++
         _messages.update { it + ChatMessage(replyId, "", false) }
         _busy.value = true
+        val tokens = if (wantsCode(clean)) 1500 else 200
 
         viewModelScope.launch {
             val result = gemini.stream(
@@ -86,15 +89,19 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
                 model = MODEL,
                 history = history,
                 userText = clean,
-                systemPrompt = GeminiClient.PERSONA,
+                systemPrompt = GeminiClient.PERSONA + CODE_RULE,
+                maxTokens = tokens,
                 onChunk = { piece -> appendToMessage(replyId, piece) }
             )
             _busy.value = false
             result.fold(
                 onSuccess = { full ->
                     if (voiceReplies.value) {
-                        speaker.setRate(speechSpeed.value)
-                        speaker.speak(full)
+                        val spoken = full.replace(Regex("```[\\s\\S]*?```"), " ").trim()
+                        if (spoken.isNotEmpty()) {
+                            speaker.setRate(speechSpeed.value)
+                            speaker.speak(spoken)
+                        }
                     }
                 },
                 onFailure = { err ->
@@ -102,6 +109,11 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
                 }
             )
         }
+    }
+
+    private fun wantsCode(t: String): Boolean {
+        val s = t.lowercase()
+        return listOf("code", "html", "css", "javascript", "calculator", "kod", "program").any { s.contains(it) }
     }
 
     private fun appendNewReply(text: String) {
@@ -132,6 +144,11 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun stopVoice() {
+        voice.cancel()
+    }
+
+    fun stopAll() {
+        speaker.stop()
         voice.cancel()
     }
 
@@ -184,5 +201,16 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
     companion object {
         const val MODEL = "gemini-flash-latest"
         const val WELCOME = "Assalam o Alaikum! Main Yesmin hoon ❤️ Batao, kya help chahiye?"
+
+        const val OWNER_NAME = "Malik Aman"
+
+        val CODE_RULE = """
+
+Code rules:
+1. Code sirf ```html, ```css ya ```javascript wale block mein do, aur sirf wahi zaban jo user ne maangi ho.
+2. Agar user ne ek hi zaban maangi hai to sirf ek block do, doosri zabanein bilkul mat do.
+3. Code maange to chhota jawab wala rule ignore karke poora code do, code ke saath sirf ek chhoti line likho.
+4. Agar koi tumhare banane wale ka naam pooche to kaho ke tumhe ek chhote web developer ne banaya hai jise coding aur AI se bahut pyaar hai, aur uska naam $OWNER_NAME hai. Kisi badi company ka naam mat lo.
+"""
     }
 }

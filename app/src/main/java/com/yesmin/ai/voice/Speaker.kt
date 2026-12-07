@@ -2,9 +2,16 @@ package com.yesmin.ai.voice
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
 class Speaker(context: Context) {
+
+    private val _speaking = MutableStateFlow(false)
+    val speaking: StateFlow<Boolean> = _speaking.asStateFlow()
 
     private var ready = false
     private var pending: String? = null
@@ -31,6 +38,17 @@ class Speaker(context: Context) {
         tts.voices
             ?.firstOrNull { it.name.contains("female", ignoreCase = true) && !it.isNetworkConnectionRequired }
             ?.let { tts.voice = it }
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                _speaking.value = true
+            }
+            override fun onDone(utteranceId: String?) {
+                _speaking.value = false
+            }
+            override fun onError(utteranceId: String?) {
+                _speaking.value = false
+            }
+        })
     }
 
     fun setRate(value: Float) {
@@ -54,10 +72,12 @@ class Speaker(context: Context) {
 
     fun stop() {
         tts.stop()
+        _speaking.value = false
     }
 
     fun shutdown() {
         tts.stop()
         tts.shutdown()
+        _speaking.value = false
     }
 }

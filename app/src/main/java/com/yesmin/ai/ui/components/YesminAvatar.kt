@@ -19,13 +19,19 @@ import com.yesmin.ai.ui.theme.PinkGlow
 import com.yesmin.ai.ui.theme.PurpleAccent
 
 @Composable
-fun YesminAvatar(modifier: Modifier = Modifier) {
+fun YesminAvatar(modifier: Modifier = Modifier, speaking: Boolean = false) {
     val transition = rememberInfiniteTransition(label = "avatar")
     val glow by transition.animateFloat(
         initialValue = 0.45f,
         targetValue = 0.9f,
         animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
         label = "glow"
+    )
+    val mouth by transition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(160), RepeatMode.Reverse),
+        label = "mouth"
     )
 
     Canvas(modifier) {
@@ -60,14 +66,24 @@ fun YesminAvatar(modifier: Modifier = Modifier) {
         val eye = Color(0xFF2A0F4A)
         drawCircle(eye, w * 0.022f, Offset(w * 0.43f, h * 0.40f))
         drawCircle(eye, w * 0.022f, Offset(w * 0.57f, h * 0.40f))
-        drawArc(
-            color = PinkGlow,
-            startAngle = 20f,
-            sweepAngle = 140f,
-            useCenter = false,
-            topLeft = Offset(w * 0.44f, h * 0.46f),
-            size = Size(w * 0.12f, h * 0.08f),
-            style = Stroke(width = w * 0.012f, cap = StrokeCap.Round)
-        )
+
+        if (speaking) {
+            val openH = h * (0.012f + 0.035f * mouth)
+            drawOval(
+                color = PinkGlow,
+                topLeft = Offset(w * 0.455f, h * 0.46f),
+                size = Size(w * 0.09f, openH)
+            )
+        } else {
+            drawArc(
+                color = PinkGlow,
+                startAngle = 20f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = Offset(w * 0.44f, h * 0.46f),
+                size = Size(w * 0.12f, h * 0.08f),
+                style = Stroke(width = w * 0.012f, cap = StrokeCap.Round)
+            )
+        }
     }
 }
