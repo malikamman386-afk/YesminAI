@@ -36,10 +36,10 @@ class YesminViewModel(application: Application) : AndroidViewModel(application) 
     private val _listening = MutableStateFlow(false)
     val listening: StateFlow<Boolean> = _listening.asStateFlow()
 
+    val speaking: StateFlow<Boolean> = speaker.speaking
+
     val notice = MutableStateFlow<String?>(null)
     val testResult = MutableStateFlow<String?>(null)
-
-    val speaking: StateFlow<Boolean> = speaker.speaking
 
     val apiKey = MutableStateFlow(store.apiKey)
     val memoryEnabled = MutableStateFlow(store.memory)

@@ -19,10 +19,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -34,26 +34,33 @@ import com.yesmin.ai.ui.viewmodel.YesminViewModel
 class MainActivity : ComponentActivity() {
 
     private val vm: YesminViewModel by viewModels()
-    private val granted = mutableStateOf(false)
+    private var allowed by mutableStateOf(false)
+    private var asked by mutableStateOf(false)
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { _ ->
-        granted.value = allGranted()
+    ) {
+        asked = true
+        allowed = hasAll()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        granted.value = allGranted()
+        allowed = hasAll()
         setContent {
             val dark by vm.darkTheme.collectAsState()
-            val ok by granted
             YesminTheme(darkTheme = dark) {
-                if (ok) {
+                if (allowed) {
                     YesminRoot(vm)
                 } else {
-                    PermissionGate(onAllow = { permissionLauncher.launch(requiredPermissions()) })
+                    PermissionGate(
+                        asked = asked,
+                        onAllow = {
+                            asked = true
+                            permissionLauncher.launch(requiredPermissions())
+                        }
+                    )
                 }
             }
         }
@@ -72,14 +79,13 @@ class MainActivity : ComponentActivity() {
         return list.toTypedArray()
     }
 
-    private fun allGranted(): Boolean = requiredPermissions().all {
+    private fun hasAll(): Boolean = requiredPermissions().all {
         ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
     }
 }
 
 @Composable
-private fun PermissionGate(onAllow: () -> Unit) {
-    LaunchedEffect(Unit) { onAllow() }
+private fun PermissionGate(asked: Boolean, onAllow: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -88,10 +94,12 @@ private fun PermissionGate(onAllow: () -> Unit) {
         Text("YESMIN AI", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(16.dp))
         Text(
-            "Yesmin ko Microphone, Notification aur Camera ki ijazat chahiye. Allow karein, phir app khulegi.",
+            "Yesmin ko Microphone, Notification aur Camera ki ijazat chahiye. Ek baar Allow karein, phir app khul jayegi.",
             style = MaterialTheme.typography.bodyLarge
         )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onAllow) { Text("Permissions allow karein") }
+        Button(onClick = onAllow) {
+            Text(if (asked) "Dobara koshish karein" else "Permissions allow karein")
+        }
     }
 }
